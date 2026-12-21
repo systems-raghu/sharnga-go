@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>@sharnga.b2b — Cloud Reel Approval</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    background: #F4F5F7;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    color: #111827;
+  }
+  .card {
+    width: 100%;
+    max-width: 540px;
+    background: #FFFFFF;
+    border: 2px solid #111827;
+    border-radius: 18px;
+    padding: 32px 28px;
+    box-shadow: 0 14px 36px rgba(17, 24, 39, 0.08);
+  }
+  .badge {
+    display: inline-block;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    background: #233BFF;
+    color: #FFFFFF;
+  }
+  .badge.ok { background: #10B981; }
+  .badge.err { background: #DC2626; }
+  h1 { margin: 16px 0 10px; font-size: 22px; line-height: 1.3; }
+  p { color: #334155; font-size: 14px; line-height: 1.6; }
+  .actions { margin-top: 22px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn {
+    display: inline-block;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 12px 18px;
+    border-radius: 10px;
+    background: #233BFF;
+    color: #FFFFFF;
+    border: none;
+    cursor: pointer;
+  }
+  .btn.sec { background: #F1F5F9; color: #0F172A; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div id="badge" class="badge">TRIGGERING CLOUD...</div>
+    <h1 id="title">Connecting to @sharnga.b2b Cloud Bridge...</h1>
+    <p id="detail">Recording your approval in Google Sheets and starting the Linux video renderer.</p>
+    <div class="actions" id="actions" style="display:none;">
+      <a id="sheetLink" class="btn" href="#" target="_blank" rel="noopener">Open Content OS Sheet</a>
+      <button class="btn sec" onclick="location.reload()">Retry</button>
+    </div>
+  </div>
+<script>
+(async () => {
+  const qs = new URLSearchParams(location.search);
+  const gid = (qs.get('gid') || '').trim();
+  const date = (qs.get('date') || '').trim();
+  const opt = (qs.get('opt') || '').trim();
+  const token = (qs.get('token') || '').trim();
+
+  const badgeEl = document.getElementById('badge');
+  const titleEl = document.getElementById('title');
+  const detailEl = document.getElementById('detail');
+  const actionsEl = document.getElementById('actions');
+  const sheetEl = document.getElementById('sheetLink');
+
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(gid) || !opt || !token) {
+    badgeEl.className = 'badge err';
+    badgeEl.textContent = 'INVALID LINK';
+    titleEl.textContent = 'Missing approval parameters';
+    detailEl.textContent = 'Please open the latest @sharnga.b2b daily email and tap 1-Click Approve & Build again.';
+    return;
+  }
+
+  const endpoint = `https://script.google.com/macros/s/${gid}/exec?action=approve&format=json&date=${encodeURIComponent(date)}&opt=${encodeURIComponent(opt)}&token=${encodeURIComponent(token)}`;
+  try {
+    const resp = await fetch(endpoint, { method: 'GET', credentials: 'omit', redirect: 'follow' });
+    const data = await resp.json();
+    badgeEl.className = data.ok ? 'badge ok' : 'badge err';
+    badgeEl.textContent = data.badge || (data.ok ? 'APPROVED' : 'ERROR');
+    titleEl.textContent = data.title || opt;
+    detailEl.textContent = data.detail || 'Processed.';
+    if (data.sheetUrl) {
+      sheetEl.href = data.sheetUrl;
+      sheetEl.style.display = 'inline-block';
+    } else {
+      sheetEl.style.display = 'none';
+    }
+    actionsEl.style.display = 'flex';
+  } catch (err) {
+    badgeEl.className = 'badge err';
+    badgeEl.textContent = 'NETWORK ERROR';
+    titleEl.textContent = 'Could not reach Cloud Bridge';
+    detailEl.textContent = String(err);
+    sheetEl.style.display = 'none';
+    actionsEl.style.display = 'flex';
+  }
+})();
+</script>
+</body>
+</html>
