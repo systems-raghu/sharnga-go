@@ -3,112 +3,567 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>@sharnga.b2b — Cloud Reel Approval</title>
+<title>@sharnga.b2b — Live Cloud Reel Pipeline & Feedback Studio</title>
 <style>
+  :root {
+    --bg: #F3F4F6;
+    --card: #FFFFFF;
+    --ink: #111827;
+    --muted: #4B5563;
+    --subtle: #64748B;
+    --border: #E5E7EB;
+    --accent: #233BFF;
+    --accent-soft: #EEF2FF;
+    --green: #059669;
+    --green-soft: #ECFDF5;
+    --amber: #D97706;
+    --amber-soft: #FFFBEB;
+    --red: #DC2626;
+    --red-soft: #FEF2F2;
+    --yellow: #FFE600;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px 16px;
-    background: #F4F5F7;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-    color: #111827;
+    padding: 24px 14px 48px;
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+    color: var(--ink);
   }
+  .shell { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
   .card {
-    width: 100%;
-    max-width: 540px;
-    background: #FFFFFF;
-    border: 2px solid #111827;
+    background: var(--card);
+    border: 2px solid var(--ink);
     border-radius: 18px;
-    padding: 32px 28px;
-    box-shadow: 0 14px 36px rgba(17, 24, 39, 0.08);
+    padding: 22px 22px;
+    box-shadow: 0 10px 28px rgba(17, 24, 39, 0.06);
   }
+  .card.soft { border-color: #CBD5E1; box-shadow: 0 4px 16px rgba(17, 24, 39, 0.04); }
+  .topbar {
+    background: #111111;
+    color: #FFFFFF;
+    border-radius: 18px;
+    padding: 22px 24px;
+    border: 2px solid #111111;
+  }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .brand { font-size: 11px; font-weight: 800; letter-spacing: 0.09em; color: var(--yellow); text-transform: uppercase; }
   .badge {
-    display: inline-block;
-    padding: 6px 14px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    background: #233BFF;
-    color: #FFFFFF;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
+    background: var(--accent); color: #FFFFFF;
   }
-  .badge.ok { background: #10B981; }
-  .badge.err { background: #DC2626; }
-  h1 { margin: 16px 0 10px; font-size: 22px; line-height: 1.3; }
-  p { color: #334155; font-size: 14px; line-height: 1.6; }
-  .actions { margin-top: 22px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .badge.ok { background: var(--green); }
+  .badge.warn { background: var(--amber); }
+  .badge.err { background: var(--red); }
+  .pulse-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #FFE600;
+    animation: pulse 1.3s infinite ease-in-out;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.72); } }
+  h1 { margin: 10px 0 6px; font-size: 22px; line-height: 1.25; }
+  h2 { font-size: 17px; line-height: 1.3; margin-bottom: 10px; }
+  p.lead { color: #CBD5E1; font-size: 13.5px; line-height: 1.55; }
+  p.muted { color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+
+  .progress-wrap { margin-top: 14px; background: #1E293B; border-radius: 999px; height: 10px; overflow: hidden; }
+  .progress-fill { height: 100%; width: 12%; background: linear-gradient(90deg, #FFE600, #10B981); transition: width 0.45s ease; border-radius: 999px; }
+  .meta-line { margin-top: 8px; display: flex; justify-content: space-between; font-size: 12px; color: #94A3B8; flex-wrap: wrap; gap: 8px; }
+
+  .now-next-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .now-next-grid { grid-template-columns: 1fr; } }
+  .state-box {
+    border-radius: 14px; padding: 14px 16px; border: 1.5px solid var(--border); background: #F8FAFC;
+  }
+  .state-box.now { background: var(--accent-soft); border-color: #93C5FD; }
+  .state-box.next { background: #F8FAFC; border-color: #CBD5E1; }
+  .state-lbl { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--subtle); margin-bottom: 4px; }
+  .state-box.now .state-lbl { color: var(--accent); }
+  .state-val { font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.45; }
+
+  .flow-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  .flow-step {
+    display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px;
+    padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--border); background: #FFFFFF;
+    transition: border-color 0.25s, background 0.25s;
+  }
+  .flow-step.done { background: var(--green-soft); border-color: #6EE7B7; }
+  .flow-step.active { background: var(--accent-soft); border-color: var(--accent); }
+  .flow-step.pending { opacity: 0.72; background: #FAFAFA; }
+  .step-num {
+    width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; background: #E5E7EB; color: #374151;
+  }
+  .flow-step.done .step-num { background: var(--green); color: #FFFFFF; }
+  .flow-step.active .step-num { background: var(--accent); color: #FFFFFF; }
+  .step-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .step-desc { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+  .step-pill {
+    font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+    background: #F1F5F9; color: #475569; white-space: nowrap;
+  }
+  .flow-step.done .step-pill { background: #D1FAE5; color: #065F46; }
+  .flow-step.active .step-pill { background: var(--accent); color: #FFFFFF; }
+
+  details.runner-box { margin-top: 14px; border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; background: #F8FAFC; }
+  details.runner-box summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: #334155; }
+  .raw-steps { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .raw-row { display: flex; justify-content: space-between; font-size: 12px; padding: 5px 8px; border-radius: 8px; background: #FFFFFF; border: 1px solid #E2E8F0; }
+
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
   .btn {
-    display: inline-block;
-    text-decoration: none;
-    font-weight: 700;
-    font-size: 13px;
-    padding: 12px 18px;
-    border-radius: 10px;
-    background: #233BFF;
-    color: #FFFFFF;
-    border: none;
-    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    text-decoration: none; font-weight: 700; font-size: 13px;
+    padding: 11px 16px; border-radius: 10px; background: var(--accent); color: #FFFFFF;
+    border: none; cursor: pointer; transition: opacity 0.15s;
   }
-  .btn.sec { background: #F1F5F9; color: #0F172A; }
+  .btn:hover { opacity: 0.92; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.dark { background: #111111; color: var(--yellow); }
+  .btn.green { background: var(--green); color: #FFFFFF; }
+  .btn.sec { background: #F1F5F9; color: #0F172A; border: 1px solid #CBD5E1; }
+
+  .deliver-box { background: var(--green-soft); border-color: var(--green); }
+  .kv-grid { display: grid; gap: 10px; margin-top: 12px; }
+  .kv { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 12px; padding: 12px 14px; }
+  .kv-lbl { font-size: 11px; font-weight: 800; color: var(--subtle); text-transform: uppercase; margin-bottom: 4px; }
+  .kv-txt { font-size: 13.5px; color: var(--ink); line-height: 1.5; white-space: pre-wrap; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 12px; }
+  .chip {
+    font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 999px;
+    border: 1px solid #CBD5E1; background: #F8FAFC; color: #1E293B; cursor: pointer;
+  }
+  .chip.sel { background: #111111; color: #FFE600; border-color: #111111; }
+  .preset-btn {
+    font-size: 12px; padding: 5px 10px; border-radius: 8px; border: 1px dashed #94A3B8;
+    background: #FFFFFF; color: #334155; cursor: pointer;
+  }
+  .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+  textarea {
+    width: 100%; min-height: 92px; border: 1.5px solid #CBD5E1; border-radius: 12px;
+    padding: 12px 14px; font-family: inherit; font-size: 14px; color: var(--ink); resize: vertical;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  .fb-status { margin-top: 10px; font-size: 13px; font-weight: 600; }
+  .rules-list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .rule-item {
+    font-size: 12.5px; padding: 9px 12px; border-radius: 10px; background: #F8FAFC; border: 1px solid #E2E8F0;
+    display: flex; justify-content: space-between; gap: 10px; align-items: flex-start;
+  }
+  .rule-scope { font-size: 11px; font-weight: 800; background: #E0E7FF; color: #1E3A8A; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }
+  .compat-banner {
+    background: var(--amber-soft); border: 1.5px solid #F59E0B; border-radius: 14px; padding: 14px 16px;
+    font-size: 13px; color: #78350F; line-height: 1.5;
+  }
 </style>
 </head>
 <body>
-  <div class="card">
-    <div id="badge" class="badge">TRIGGERING CLOUD...</div>
-    <h1 id="title">Connecting to @sharnga.b2b Cloud Bridge...</h1>
-    <p id="detail">Recording your approval in Google Sheets and starting the Linux video renderer.</p>
-    <div class="actions" id="actions" style="display:none;">
-      <a id="sheetLink" class="btn" href="#" target="_blank" rel="noopener">Open Content OS Sheet</a>
-      <button class="btn sec" onclick="location.reload()">Retry</button>
+<div class="shell">
+  <div class="topbar">
+    <div class="brand-row">
+      <div class="brand">@sharnga.b2b · Cloud Reel Pipeline</div>
+      <div id="topBadge" class="badge"><span class="pulse-dot"></span><span>CONNECTING...</span></div>
+    </div>
+    <h1 id="topTitle">Connecting to Cloud Bridge...</h1>
+    <p id="topSub" class="lead">Recording your selection and syncing live progress from Google Sheets &amp; GitHub Actions.</p>
+    <div class="progress-wrap"><div id="progBar" class="progress-fill"></div></div>
+    <div class="meta-line">
+      <span id="metaTarget">Loading date &amp; option...</span>
+      <span id="metaSync">Auto-sync: waiting...</span>
+    </div>
+    <div class="actions">
+      <a id="sheetBtn" class="btn dark" href="#" target="_blank" rel="noopener" style="display:none;">Open Content OS Sheet</a>
+      <a id="ghRunBtn" class="btn sec" href="#" target="_blank" rel="noopener" style="display:none;">Open GitHub Run</a>
+      <button id="refreshBtn" class="btn sec" onclick="pollStatus(true)">Refresh Now</button>
     </div>
   </div>
+
+  <div id="compatBanner" class="compat-banner" style="display:none;"></div>
+
+  <div class="card">
+    <div class="now-next-grid">
+      <div class="state-box now">
+        <div class="state-lbl">Happening Right Now</div>
+        <div id="nowText" class="state-val">Checking workflow state...</div>
+      </div>
+      <div class="state-box next">
+        <div class="state-lbl">Coming Up Next</div>
+        <div id="nextText" class="state-val">Loading pipeline plan...</div>
+      </div>
+    </div>
+
+    <div class="flow-list" id="flowList"></div>
+
+    <details id="runnerBox" class="runner-box" style="display:none;">
+      <summary id="runnerSummary">GitHub Actions Runner Trace (click to inspect live steps)</summary>
+      <div id="rawSteps" class="raw-steps"></div>
+    </details>
+  </div>
+
+  <div id="deliveredCard" class="card deliver-box" style="display:none;">
+    <h2>Reel Built &amp; Ready for Tonight (7:30 PM IST)</h2>
+    <p class="muted">Inspect the delivered video, cover image, hook, and caption below. If anything feels off, share your honest feedback in the next box and rebuild immediately.</p>
+    <div class="actions">
+      <a id="mp4Btn" class="btn green" href="#" target="_blank" rel="noopener">Open MP4 in Drive</a>
+      <a id="coverBtn" class="btn dark" href="#" target="_blank" rel="noopener">Open Cover PNG</a>
+      <button id="copyCapBtn" class="btn sec" onclick="copyCaption()">Copy Caption</button>
+    </div>
+    <div class="kv-grid">
+      <div class="kv">
+        <div class="kv-lbl">0–3s Spoken Hook</div>
+        <div id="delivHook" class="kv-txt"></div>
+      </div>
+      <div class="kv">
+        <div class="kv-lbl">Script Beat Summary</div>
+        <div id="delivSummary" class="kv-txt"></div>
+      </div>
+      <div class="kv">
+        <div class="kv-lbl">Instagram Caption</div>
+        <div id="delivCaption" class="kv-txt"></div>
+      </div>
+      <div class="kv">
+        <div class="kv-lbl">7:30 PM IST Launch Growth Steps</div>
+        <div id="delivHacks" class="kv-txt"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card soft">
+    <h2>Honest Observation &amp; Workflow Self-Improvement</h2>
+    <p class="muted">Write honestly what worked or felt weak (hook, pacing, tone, visuals, caption). Saved rules go directly into your Sheet <strong>Feedback &amp; Rules</strong> tab and are automatically enforced by AI on every future reel — or rebuild this reel right now with your exact changes.</p>
+
+    <div class="chips" id="scopeChips">
+      <button type="button" class="chip sel" data-scope="Hook & Opening">Hook &amp; Opening</button>
+      <button type="button" class="chip" data-scope="Script & Pacing">Script &amp; Pacing</button>
+      <button type="button" class="chip" data-scope="Visuals & Cards">Visuals &amp; Cards</button>
+      <button type="button" class="chip" data-scope="Caption & CTA">Caption &amp; CTA</button>
+      <button type="button" class="chip" data-scope="All Reels Rule">All Future Reels</button>
+    </div>
+
+    <div class="chips">
+      <button type="button" class="preset-btn" onclick="addPreset('Hook feels too soft/generic — open with a sharp ₹ figure or negative command under 10 words.')">+ Sharper hook</button>
+      <button type="button" class="preset-btn" onclick="addPreset('Script reads too robotic — make sentences shorter, punchier, and more realistic to an Indian office.')">+ More human script</button>
+      <button type="button" class="preset-btn" onclick="addPreset('Scene text is too dense — use fewer words per card and faster visual switches.')">+ Cleaner visuals</button>
+      <button type="button" class="preset-btn" onclick="addPreset('Make the payoff system workflow more concrete using real WhatsApp and Sheet steps.')">+ Stronger system proof</button>
+    </div>
+
+    <textarea id="fbText" placeholder="Type your honest observation here... (e.g. 'Yesterday hook was way too long and passive; open with rupee loss in first 2 seconds and show real WhatsApp sample chase.')"></textarea>
+
+    <div class="actions">
+      <button id="saveRuleBtn" class="btn sec" onclick="submitFeedback(false)">Save Observation to Workflow Rules</button>
+      <button id="rebuildBtn" class="btn" onclick="submitFeedback(true)">Save &amp; Rebuild This Reel Now</button>
+    </div>
+    <div id="fbStatus" class="fb-status"></div>
+
+    <div id="rulesWrap" style="margin-top:16px; display:none;">
+      <div class="kv-lbl">Active Workflow Rules Currently Enforced by AI</div>
+      <div id="rulesList" class="rules-list"></div>
+    </div>
+  </div>
+</div>
+
 <script>
-(async () => {
-  const qs = new URLSearchParams(location.search);
-  const gid = (qs.get('gid') || '').trim();
-  const date = (qs.get('date') || '').trim();
-  const opt = (qs.get('opt') || '').trim();
-  const token = (qs.get('token') || '').trim();
+const FLOW_STAGES = [
+  { title: 'Option Picked & Approved', desc: 'Email button selection recorded in Today Approval Options sheet.' },
+  { title: 'Cloud Linux Runner Booted', desc: 'GitHub Actions Ubuntu VM initializing FFmpeg & headless Chromium.' },
+  { title: 'Hook Scorer & Script Director', desc: 'Loading active Feedback & Rules, scoring 0-3s hook, auditing beats & anti-slop.' },
+  { title: 'Indian-English Voiceover & Sync', desc: 'Generating Gemini expressive narration & word-level timing lock.' },
+  { title: '1080x1920 Motion Render & Audio Mix', desc: 'Rendering canvas keyframes + SFX/groove normalized to -14 LUFS.' },
+  { title: 'Drive Upload, Sheet Log & Gmail Delivery', desc: 'Saving MP4 + Cover PNG to Google Drive and emailing your ready pack.' }
+];
 
-  const badgeEl = document.getElementById('badge');
-  const titleEl = document.getElementById('title');
-  const detailEl = document.getElementById('detail');
-  const actionsEl = document.getElementById('actions');
-  const sheetEl = document.getElementById('sheetLink');
+const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-  if (!/^[A-Za-z0-9_-]{20,}$/.test(gid) || !opt || !token) {
-    badgeEl.className = 'badge err';
-    badgeEl.textContent = 'INVALID LINK';
-    titleEl.textContent = 'Missing approval parameters';
-    detailEl.textContent = 'Please open the latest @sharnga.b2b daily email and tap 1-Click Approve & Build again.';
+const qs = new URLSearchParams(location.search);
+const gid = (qs.get('gid') || '').trim();
+const dateStr = (qs.get('date') || '').trim();
+const optId = (qs.get('opt') || '').trim();
+const token = (qs.get('token') || '').trim();
+
+let selectedScope = 'Hook & Opening';
+let pollTimer = null;
+let lastCaption = '';
+
+document.querySelectorAll('#scopeChips .chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#scopeChips .chip').forEach(b => b.classList.remove('sel'));
+    btn.classList.add('sel');
+    selectedScope = btn.dataset.scope;
+  });
+});
+
+function addPreset(txt) {
+  const el = document.getElementById('fbText');
+  el.value = el.value.trim() ? (el.value.trim() + '\n' + txt) : txt;
+  el.focus();
+}
+
+function gasUrl(params) {
+  const u = new URL(`https://script.google.com/macros/s/${gid}/exec`);
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') u.searchParams.set(k, String(v));
+  });
+  return u.toString();
+}
+
+function renderFlow(stageIndex, isCompleted, isFailed) {
+  const list = document.getElementById('flowList');
+  list.innerHTML = FLOW_STAGES.map((st, idx) => {
+    let cls = 'pending';
+    let pill = 'UP NEXT';
+    if (isCompleted || idx < stageIndex) {
+      cls = 'done';
+      pill = 'DONE';
+    } else if (idx === stageIndex) {
+      cls = isFailed ? 'pending' : 'active';
+      pill = isFailed ? 'CHECK LOG' : 'NOW';
+    }
+    return `<div class="flow-step ${cls}">
+      <div class="step-num">${cls === 'done' ? '&#10003;' : idx + 1}</div>
+      <div>
+        <div class="step-title">${st.title}</div>
+        <div class="step-desc">${st.desc}</div>
+      </div>
+      <div class="step-pill">${pill}</div>
+    </div>`;
+  }).join('');
+
+  const pct = isCompleted ? 100 : Math.min(95, Math.max(14, Math.round(((stageIndex + 0.5) / FLOW_STAGES.length) * 100)));
+  document.getElementById('progBar').style.width = pct + '%';
+}
+
+function applyPipeline(payload, topOverrides) {
+  const badgeEl = document.getElementById('topBadge');
+  const titleEl = document.getElementById('topTitle');
+  const subEl = document.getElementById('topSub');
+  const sheetBtn = document.getElementById('sheetBtn');
+  const ghRunBtn = document.getElementById('ghRunBtn');
+
+  const p = payload.pipeline || null;
+  if (payload.sheetUrl || (p && p.sheetUrl)) {
+    sheetBtn.href = payload.sheetUrl || p.sheetUrl;
+    sheetBtn.style.display = 'inline-flex';
+  }
+
+  if (!p) {
+    // V2 compatibility graceful fallback
+    const ok = payload.ok !== false;
+    badgeEl.className = 'badge ' + (ok ? 'ok' : 'err');
+    badgeEl.textContent = (topOverrides && topOverrides.badge) || payload.badge || 'CONNECTED';
+    titleEl.textContent = (topOverrides && topOverrides.title) || payload.title || `${optId || 'Reel'} (${dateStr || 'Today'})`;
+    subEl.textContent = (topOverrides && topOverrides.detail) || payload.detail || '';
+    const v2Done = (payload.badge || '').includes('ALREADY');
+    renderFlow(v2Done ? 5 : 1, v2Done, !ok);
+    document.getElementById('nowText').textContent = v2Done
+      ? 'Reel already built and saved in Drive + Sheet.'
+      : 'Approval sent to Sheet & GitHub Actions renderer.';
+    document.getElementById('nextText').textContent = v2Done
+      ? 'Check your Gmail inbox for MP4 + Cover links.'
+      : 'Build takes ~3 minutes; final MP4 + Caption arrive in Gmail.';
+    if (payload.status === 'Sharnga Cloud Bridge Ready' || payload.bridge_version !== 3) {
+      const cb = document.getElementById('compatBanner');
+      cb.style.display = 'block';
+      cb.innerHTML = '<strong>Bridge V2 detected:</strong> Your approval worked! To unlock live per-step GitHub runner tracking, 7:45 AM IST Google reliability trigger, and direct rebuild comments here, paste the updated <code>apps_script/Code.gs</code> into Google Apps Script and deploy a New Version (same URL).';
+    }
     return;
   }
 
-  const endpoint = `https://script.google.com/macros/s/${gid}/exec?action=approve&format=json&date=${encodeURIComponent(date)}&opt=${encodeURIComponent(opt)}&token=${encodeURIComponent(token)}`;
-  try {
-    const resp = await fetch(endpoint, { method: 'GET', credentials: 'omit', redirect: 'follow' });
-    const data = await resp.json();
-    badgeEl.className = data.ok ? 'badge ok' : 'badge err';
-    badgeEl.textContent = data.badge || (data.ok ? 'APPROVED' : 'ERROR');
-    titleEl.textContent = data.title || opt;
-    detailEl.textContent = data.detail || 'Processed.';
-    if (data.sheetUrl) {
-      sheetEl.href = data.sheetUrl;
-      sheetEl.style.display = 'inline-block';
-    } else {
-      sheetEl.style.display = 'none';
-    }
-    actionsEl.style.display = 'flex';
-  } catch (err) {
+  document.getElementById('compatBanner').style.display = 'none';
+  const picked = p.picked;
+  const run = p.github && p.github.run;
+  const delivered = p.delivered;
+  const flow = p.flow || { stage_index: 0, current_label: '', next_label: '' };
+
+  const isRunning = run && (run.status === 'queued' || run.status === 'in_progress');
+  const isCompleted = picked && picked.approval_status === 'BUILT' && delivered && !isRunning;
+  const isFailed = run && run.status === 'completed' && run.conclusion === 'failure' && !isCompleted;
+
+  if (isCompleted) {
+    badgeEl.className = 'badge ok';
+    badgeEl.innerHTML = '<span>DELIVERED &amp; READY</span>';
+  } else if (isFailed) {
     badgeEl.className = 'badge err';
-    badgeEl.textContent = 'NETWORK ERROR';
-    titleEl.textContent = 'Could not reach Cloud Bridge';
-    detailEl.textContent = String(err);
-    sheetEl.style.display = 'none';
-    actionsEl.style.display = 'flex';
+    badgeEl.innerHTML = '<span>BUILD FAILED</span>';
+  } else {
+    badgeEl.className = 'badge';
+    badgeEl.innerHTML = '<span class="pulse-dot"></span><span>BUILDING IN CLOUD</span>';
+  }
+
+  titleEl.textContent = picked ? `${picked.opt_id.replace('_', ' ')}: ${picked.title}` : `${optId} (${dateStr})`;
+  subEl.textContent = (topOverrides && topOverrides.detail) || (picked ? `${picked.stage} · Keyword: ${picked.keyword} · Sheet status: ${picked.approval_status || 'PENDING'}` : 'Syncing Sheet row...');
+  document.getElementById('metaTarget').textContent = `${dateStr || (picked && picked.date) || ''} · ${(picked && picked.opt_id) || optId}`;
+  document.getElementById('metaSync').textContent = `Updated ${p.server_time_ist || ''} ${isRunning ? '· live polling every 5s' : ''}`;
+
+  document.getElementById('nowText').textContent = flow.current_label || 'Syncing...';
+  document.getElementById('nextText').textContent = flow.next_label || '...';
+  renderFlow(flow.stage_index || 0, isCompleted, isFailed);
+
+  if (run && run.html_url) {
+    ghRunBtn.href = run.html_url;
+    ghRunBtn.style.display = 'inline-flex';
+  }
+
+  const rBox = document.getElementById('runnerBox');
+  const rawSteps = document.getElementById('rawSteps');
+  if (run && Array.isArray(run.steps) && run.steps.length) {
+    rBox.style.display = 'block';
+    document.getElementById('runnerSummary').textContent = `GitHub Run #${run.id} (${run.status}${run.conclusion ? ' · ' + run.conclusion : ''}) — ${run.steps.filter(s => s.status === 'completed').length}/${run.steps.length} steps done`;
+    rawSteps.innerHTML = run.steps.map(s => {
+      const icon = s.status === 'completed' ? (s.conclusion === 'success' ? '&#10003;' : '&#10007;') : (s.status === 'in_progress' ? '&#9679;' : '&#9675;');
+      const col = s.status === 'completed' ? (s.conclusion === 'success' ? '#059669' : '#DC2626') : (s.status === 'in_progress' ? '#233BFF' : '#94A3B8');
+      return `<div class="raw-row"><span><strong style="color:${col};margin-right:6px;">${icon}</strong>${esc(s.name)}</span><span style="color:#64748B;">${esc(s.status)}${s.conclusion ? ' (' + esc(s.conclusion) + ')' : ''}</span></div>`;
+    }).join('');
+  }
+
+  const dCard = document.getElementById('deliveredCard');
+  if (delivered && !isRunning) {
+    dCard.style.display = 'block';
+    document.getElementById('mp4Btn').href = delivered.video_url || '#';
+    document.getElementById('coverBtn').href = delivered.cover_url || '#';
+    document.getElementById('delivHook').textContent = delivered.hook || '';
+    document.getElementById('delivSummary').textContent = delivered.script_summary || '';
+    document.getElementById('delivCaption').textContent = delivered.caption || '';
+    document.getElementById('delivHacks').textContent = delivered.growth_hacks || '';
+    lastCaption = delivered.caption || '';
+  } else {
+    dCard.style.display = 'none';
+  }
+
+  const rulesWrap = document.getElementById('rulesWrap');
+  const rulesList = document.getElementById('rulesList');
+  const rules = (p.feedback_rules || []).filter(r => r.comment);
+  if (rules.length) {
+    rulesWrap.style.display = 'block';
+    rulesList.innerHTML = rules.map(r => `<div class="rule-item">
+      <div><span class="rule-scope">${esc(r.scope)}</span> <span style="margin-left:6px;color:#0F172A;">${esc(r.comment)}</span></div>
+      <span style="color:#64748B;font-size:11px;white-space:nowrap;">${esc(r.timestamp || r.date)}</span>
+    </div>`).join('');
+  }
+
+  if (isCompleted && pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
+async function pollStatus(manual) {
+  if (!gid || !token) return;
+  try {
+    const resp = await fetch(gasUrl({ action: 'status', format: 'json', date: dateStr, opt: optId, token }), {
+      method: 'GET', credentials: 'omit', redirect: 'follow',
+    });
+    const data = await resp.json();
+    if (data && data.pipeline) {
+      applyPipeline(data);
+    } else if (manual) {
+      applyPipeline(data);
+    }
+  } catch (err) {
+    if (manual) document.getElementById('metaSync').textContent = 'Sync error: ' + err;
+  }
+}
+
+async function submitFeedback(rebuild) {
+  const fbEl = document.getElementById('fbText');
+  const stEl = document.getElementById('fbStatus');
+  const comment = fbEl.value.trim();
+  if (!comment) {
+    stEl.style.color = '#DC2626';
+    stEl.textContent = 'Write your honest observation first before saving.';
+    fbEl.focus();
+    return;
+  }
+  if (document.getElementById('compatBanner').style.display === 'block') {
+    stEl.style.color = '#D97706';
+    stEl.textContent = 'Deploy Code.gs V3 first so feedback saves straight to Google Sheets & triggers cloud rebuilds.';
+    return;
+  }
+
+  const saveBtn = document.getElementById('saveRuleBtn');
+  const rebBtn = document.getElementById('rebuildBtn');
+  saveBtn.disabled = true;
+  rebBtn.disabled = true;
+  stEl.style.color = '#233BFF';
+  stEl.textContent = rebuild ? 'Saving observation and triggering improved cloud rebuild...' : 'Saving rule into Google Sheet Feedback & Rules...';
+
+  try {
+    let resp;
+    if (comment.length <= 1200) {
+      resp = await fetch(gasUrl({
+        action: 'submit_feedback', format: 'json', date: dateStr, opt: optId,
+        scope: selectedScope, comment, rebuild: rebuild ? '1' : '0', token,
+      }), { method: 'GET', credentials: 'omit', redirect: 'follow' });
+    } else {
+      resp = await fetch(`https://script.google.com/macros/s/${gid}/exec`, {
+        method: 'POST', credentials: 'omit', redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'submit_feedback', date: dateStr, opt: optId,
+          scope: selectedScope, comment, rebuild, token,
+        }),
+      });
+    }
+    const data = await resp.json();
+    if (!data.ok) throw new Error(data.error || 'Failed to save feedback');
+    stEl.style.color = '#059669';
+    stEl.textContent = data.detail || 'Saved!';
+    fbEl.value = '';
+    applyPipeline(data);
+    if (rebuild && !pollTimer) {
+      pollTimer = setInterval(() => pollStatus(false), 5000);
+    }
+  } catch (err) {
+    stEl.style.color = '#DC2626';
+    stEl.textContent = 'Could not save feedback: ' + String(err);
+  } finally {
+    saveBtn.disabled = false;
+    rebBtn.disabled = false;
+  }
+}
+
+function copyCaption() {
+  if (!lastCaption) return;
+  navigator.clipboard.writeText(lastCaption).then(() => {
+    const b = document.getElementById('copyCapBtn');
+    b.textContent = 'Copied Caption!';
+    setTimeout(() => { b.textContent = 'Copy Caption'; }, 1800);
+  });
+}
+
+(async () => {
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(gid) || !optId || !token) {
+    applyPipeline({
+      ok: false,
+      badge: 'INVALID LINK',
+      title: 'Missing approval parameters',
+      detail: 'Open your latest @sharnga.b2b daily email and tap 1-Click Approve & Build in Cloud.'
+    });
+    return;
+  }
+
+  const approveKey = `sharnga_approved_${dateStr}_${optId}`;
+  const alreadyApprovedThisTab = sessionStorage.getItem(approveKey) === '1';
+
+  try {
+    const action = alreadyApprovedThisTab ? 'status' : 'approve';
+    const resp = await fetch(gasUrl({ action, format: 'json', date: dateStr, opt: optId, token }), {
+      method: 'GET', credentials: 'omit', redirect: 'follow',
+    });
+    const data = await resp.json();
+    if (!alreadyApprovedThisTab && data && data.ok) {
+      sessionStorage.setItem(approveKey, '1');
+    }
+    applyPipeline(data, { badge: data.badge, title: data.title, detail: data.detail });
+    pollTimer = setInterval(() => pollStatus(false), 5000);
+  } catch (err) {
+    applyPipeline({
+      ok: false,
+      badge: 'NETWORK ERROR',
+      title: 'Could not reach Cloud Bridge',
+      detail: String(err)
+    });
   }
 })();
 </script>
