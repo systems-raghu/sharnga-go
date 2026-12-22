@@ -171,6 +171,7 @@
     <div class="progress-wrap"><div id="progBar" class="progress-fill"></div></div>
     <div class="meta-line">
       <span id="metaTarget">Loading date &amp; option...</span>
+      <span id="metaLang">Language: Indian - English</span>
       <span id="metaSync">Auto-sync: waiting...</span>
     </div>
     <div class="actions">
@@ -234,6 +235,14 @@
     <h2>Honest Observation &amp; Workflow Self-Improvement</h2>
     <p class="muted">Write honestly what worked or felt weak (hook, pacing, tone, visuals, caption). Saved rules go directly into your Sheet <strong>Feedback &amp; Rules</strong> tab and are automatically enforced by AI on every future reel — or rebuild this reel right now with your exact changes.</p>
 
+    <div class="kv-lbl" style="margin-top:8px;">Pick Reel Language</div>
+    <div class="chips" id="langChips">
+      <button type="button" class="chip sel" data-lang="EN">1. Indian - English</button>
+      <button type="button" class="chip" data-lang="HI">2. Hinglish</button>
+      <button type="button" class="chip" data-lang="TE">3. Telgilish</button>
+    </div>
+
+    <div class="kv-lbl">Feedback Category</div>
     <div class="chips" id="scopeChips">
       <button type="button" class="chip sel" data-scope="Hook & Opening">Hook &amp; Opening</button>
       <button type="button" class="chip" data-scope="Script & Pacing">Script &amp; Pacing</button>
@@ -280,11 +289,29 @@ const qs = new URLSearchParams(location.search);
 const gid = (qs.get('gid') || '').trim();
 const dateStr = (qs.get('date') || '').trim();
 const optId = (qs.get('opt') || '').trim();
+const initLang = ((qs.get('lang') || 'EN').trim().toUpperCase());
 const token = (qs.get('token') || '').trim();
 
+const LANG_NAMES = { EN: 'Indian - English', HI: 'Hinglish', TE: 'Telgilish' };
+let selectedLang = LANG_NAMES[initLang] ? initLang : 'EN';
 let selectedScope = 'Hook & Opening';
 let pollTimer = null;
 let lastCaption = '';
+
+function setLangSelection(code) {
+  const c = LANG_NAMES[code] ? code : 'EN';
+  selectedLang = c;
+  document.querySelectorAll('#langChips .chip').forEach(b => {
+    b.classList.toggle('sel', b.dataset.lang === c);
+  });
+  const ml = document.getElementById('metaLang');
+  if (ml) ml.textContent = `Language: ${LANG_NAMES[c]}`;
+}
+setLangSelection(selectedLang);
+
+document.querySelectorAll('#langChips .chip').forEach(btn => {
+  btn.addEventListener('click', () => setLangSelection(btn.dataset.lang));
+});
 
 document.querySelectorAll('#scopeChips .chip').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -394,6 +421,11 @@ function applyPipeline(payload, topOverrides) {
   titleEl.textContent = picked ? `${picked.opt_id.replace('_', ' ')}: ${picked.title}` : `${optId} (${dateStr})`;
   subEl.textContent = (topOverrides && topOverrides.detail) || (picked ? `${picked.stage} · Keyword: ${picked.keyword} · Sheet status: ${picked.approval_status || 'PENDING'}` : 'Syncing Sheet row...');
   document.getElementById('metaTarget').textContent = `${dateStr || (picked && picked.date) || ''} · ${(picked && picked.opt_id) || optId}`;
+  if (picked && picked.lang && LANG_NAMES[picked.lang] && !qs.get('lang')) {
+    document.getElementById('metaLang').textContent = `Language: ${LANG_NAMES[picked.lang]}`;
+  } else {
+    document.getElementById('metaLang').textContent = `Language: ${LANG_NAMES[selectedLang]}`;
+  }
   document.getElementById('metaSync').textContent = `Updated ${p.server_time_ist || ''} ${isRunning ? '· live polling every 5s' : ''}`;
 
   document.getElementById('nowText').textContent = flow.current_label || 'Syncing...';
@@ -469,9 +501,9 @@ async function submitFeedback(rebuild) {
   const fbEl = document.getElementById('fbText');
   const stEl = document.getElementById('fbStatus');
   const comment = fbEl.value.trim();
-  if (!comment) {
+  if (!comment && !rebuild) {
     stEl.style.color = '#DC2626';
-    stEl.textContent = 'Write your honest observation first before saving.';
+    stEl.textContent = 'Write your honest observation first before saving rule (or pick a language & click Rebuild Now).';
     fbEl.focus();
     return;
   }
@@ -486,14 +518,16 @@ async function submitFeedback(rebuild) {
   saveBtn.disabled = true;
   rebBtn.disabled = true;
   stEl.style.color = '#233BFF';
-  stEl.textContent = rebuild ? 'Saving observation and triggering improved cloud rebuild...' : 'Saving rule into Google Sheet Feedback & Rules...';
+  stEl.textContent = rebuild
+    ? `Saving notes and starting ${LANG_NAMES[selectedLang]} cloud rebuild...`
+    : 'Saving rule into Google Sheet Feedback & Rules...';
 
   try {
     let resp;
     if (comment.length <= 1200) {
       resp = await fetch(gasUrl({
         action: 'submit_feedback', format: 'json', date: dateStr, opt: optId,
-        scope: selectedScope, comment, rebuild: rebuild ? '1' : '0', token,
+        lang: selectedLang, scope: selectedScope, comment, rebuild: rebuild ? '1' : '0', token,
       }), { method: 'GET', credentials: 'omit', redirect: 'follow' });
     } else {
       resp = await fetch(`https://script.google.com/macros/s/${gid}/exec`, {
@@ -501,7 +535,7 @@ async function submitFeedback(rebuild) {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           action: 'submit_feedback', date: dateStr, opt: optId,
-          scope: selectedScope, comment, rebuild, token,
+          lang: selectedLang, scope: selectedScope, comment, rebuild, token,
         }),
       });
     }
@@ -543,12 +577,12 @@ function copyCaption() {
     return;
   }
 
-  const approveKey = `sharnga_approved_${dateStr}_${optId}`;
+  const approveKey = `sharnga_approved_${dateStr}_${optId}_${selectedLang}`;
   const alreadyApprovedThisTab = sessionStorage.getItem(approveKey) === '1';
 
   try {
     const action = alreadyApprovedThisTab ? 'status' : 'approve';
-    const resp = await fetch(gasUrl({ action, format: 'json', date: dateStr, opt: optId, token }), {
+    const resp = await fetch(gasUrl({ action, format: 'json', date: dateStr, opt: optId, lang: selectedLang, token }), {
       method: 'GET', credentials: 'omit', redirect: 'follow',
     });
     const data = await resp.json();
